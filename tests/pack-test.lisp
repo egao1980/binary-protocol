@@ -92,3 +92,24 @@
 (deftest native-endian-roundtrip
   (ok (equal '(#x1122) (unpack "=H" (pack "=H" #x1122))))
   (ok (equal '(#x01020304) (unpack "=I" (pack "=I" #x01020304)))))
+
+(deftest unpack-from-checks-only-read-bytes
+  ;; #4: a general vector is checked only over the bytes the format reads.
+  (ok (equal '(7) (unpack-from "<H" (vector 9 :junk 7 0 300 9) :offset 2)))
+  (ok (equal '(7) (unpack "<H" (vector 9 :junk 7 0 300 9) :start 2))))
+
+(deftest unpack-from-bad-element-offset
+  (let ((c (handler-case (unpack-from "<H" (vector 9 9 7 300) :offset 2)
+             (binary-unpack-error (e) e))))
+    (ok (typep c 'binary-unpack-error))
+    (ok (eql 3 (binary-error-offset c)) "error names the bad byte")))
+
+(deftest unpack-from-not-a-vector
+  (ok (signals (unpack "<H" '(1 2)) 'binary-unpack-error))
+  (ok (signals (unpack-from "<H" "ab") 'binary-unpack-error)))
+
+(deftest unpack-from-octet-vector-many-fields
+  ;; Field-by-field reads over a large octet buffer (#4: no whole-buffer scan).
+  (let ((buf (make-array 1000000 :element-type '(unsigned-byte 8) :initial-element 1)))
+    (ok (= 5000 (loop for i from 0 below 5000
+                      sum (first (unpack-from "B" buf :offset i)))))))
