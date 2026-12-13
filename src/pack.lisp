@@ -183,13 +183,25 @@
              (incf offset size))))))
     (nreverse out)))
 
+(defun %check-octets (octets offset nbytes)
+  "Octet vectors pass in constant time. Other vectors: check only the
+NBYTES elements from OFFSET that the format reads."
+  (cond ((typep octets '(vector (unsigned-byte 8))))
+        ((vectorp octets)
+         (loop for i from offset below (min (length octets) (+ offset nbytes))
+               unless (typep (aref octets i) '(unsigned-byte 8))
+                 do (error 'binary-unpack-error
+                           :offset i
+                           :message (cl:format nil "not an octet at ~D: ~S"
+                                               i (aref octets i)))))
+        (t (error 'binary-unpack-error :message "expected octet vector"))))
+
 (defun unpack (fmt octets &key (start 0))
   (unpack-from fmt octets :offset start))
 
 (defun unpack-from (fmt octets &key (offset 0))
-  (unless (and (vectorp octets)
-               (every (lambda (b) (typep b '(unsigned-byte 8))) octets))
-    (error 'binary-unpack-error :message "expected octet vector"))
   (check-type offset (integer 0))
   (multiple-value-bind (endian fields) (parse-format fmt)
+    (%check-octets octets offset
+                   (reduce #'+ fields :key #'field-nbytes :initial-value 0))
     (%unpack-fields octets offset endian fields)))
