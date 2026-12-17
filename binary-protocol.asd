@@ -1,5 +1,5 @@
 (defsystem "binary-protocol"
-  :version "0.1.2"
+  :version "0.1.3"
   :description "Python-struct pack/unpack (stack-binary)"
   :author "Nikolai Matiushev"
   :license "MIT"

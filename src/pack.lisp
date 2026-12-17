@@ -81,6 +81,29 @@
       (replace out src :end2 (min n (length src)))
       out)))
 
+(defun %encode-float (value size)
+  "IEEE bits of VALUE in SIZE bytes; as Python struct, a non-real or a value
+   too large for the format is a BINARY-PACK-ERROR."
+  (unless (realp value)
+    (error 'binary-pack-error
+           :message (format nil "required argument is not a float: ~S" value)))
+  (handler-case (if (= size 4) (encode-float32 value) (encode-float64 value))
+    (arithmetic-error ()
+      (error 'binary-pack-error
+             :message (format nil "float too large to pack with ~:[d~;f~] format"
+                              (= size 4))))))
+
+(defun %check-arity (fields values)
+  "Values against the format, before anything is allocated or written."
+  (let ((need (reduce #'+ fields :key #'field-nvalues :initial-value 0))
+        (have (length values)))
+    (cond ((< have need)
+           (error 'binary-pack-error
+                  :message (format nil "not enough values: expected ~D, got ~D" need have)))
+          ((> have need)
+           (error 'binary-pack-error
+                  :message (format nil "too many values: expected ~D, got ~D" need have))))))
+
 (defun %pack-fields (octets start endian fields values)
   (let ((offset start)
         (vals values))
@@ -116,8 +139,7 @@
                   (write-int octets offset size endian (coerce-int v size nil))
                   (incf offset size))
                  (:float
-                  (write-int octets offset size endian
-                             (if (= size 4) (encode-float32 v) (encode-float64 v)))
+                  (write-int octets offset size endian (%encode-float v size))
                   (incf offset size)))))))))
     (when vals
       (error 'binary-pack-error :message "too many values"))
@@ -125,19 +147,26 @@
 
 (defun pack (fmt &rest values)
   (multiple-value-bind (endian fields) (parse-format fmt)
+    (%check-arity fields values)
     (let ((octets (make-octets (reduce #'+ fields :key #'field-nbytes :initial-value 0))))
       (%pack-fields octets 0 endian fields values))))
 
 (defun pack-into (octets fmt values &key (start 0))
+  "Pack VALUES into OCTETS from START. Pad bytes are zeroed (Python); on any
+   error OCTETS is left as it was."
   (check-type octets (vector (unsigned-byte 8)))
   (check-type start (integer 0))
   (multiple-value-bind (endian fields) (parse-format fmt)
-    (let ((need (+ start (reduce #'+ fields :key #'field-nbytes :initial-value 0))))
+    (let* ((size (reduce #'+ fields :key #'field-nbytes :initial-value 0))
+           (need (+ start size)))
       (unless (>= (length octets) need)
         (error 'binary-pack-error
                :offset start
                :message (cl:format nil "buffer too small: need ~D bytes from ~D" need start)))
-      (%pack-fields octets start endian fields values)
+      (%check-arity fields values)
+      ;; Pack into scratch first: a range error leaves no half-written field.
+      (replace octets (%pack-fields (make-octets size) 0 endian fields values)
+               :start1 start)
       octets)))
 
 (defun %unpack-fields (octets start endian fields)

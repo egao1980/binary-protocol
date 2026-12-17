@@ -19,3 +19,9 @@
 
 (deftest count-without-code
   (ok (signals (calcsize "12") 'binary-format-error)))
+
+(deftest counts-are-ascii-digits
+  ;; #7, Python: "non-ASCII character in struct format".
+  (ok (signals (calcsize (format nil "~CI" (code-char #x0663))) 'binary-format-error))
+  (ok (signals (calcsize (format nil "~CI" (code-char #xFF13))) 'binary-format-error))
+  (ok (= 12 (calcsize "3I"))))
