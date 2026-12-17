@@ -27,6 +27,10 @@
     (#\d '(:float 8))
     (#\s '(:string 1))))
 
+(defun %ascii-digit (ch)
+  "Weight of an ASCII digit CH, else NIL (DIGIT-CHAR-P takes any Unicode digit)."
+  (and (char<= #\0 ch #\9) (- (char-code ch) (char-code #\0))))
+
 (defun parse-format (string)
   (check-type string string)
   (let ((n (length string))
@@ -47,11 +51,11 @@
                  ((or (char= ch #\Space) (char= ch #\Tab) (char= ch #\Newline)
                       (char= ch #\Return))
                   (incf i))
-                 ((digit-char-p ch)
+                 ((%ascii-digit ch)
                   (let ((count 0))
-                    (loop while (and (< i n) (digit-char-p (char string i)))
+                    (loop while (and (< i n) (%ascii-digit (char string i)))
                           do (setf count (+ (* count 10)
-                                            (digit-char-p (char string i) 10)))
+                                            (%ascii-digit (char string i))))
                              (incf i))
                     (when (>= i n)
                       (error 'binary-format-error

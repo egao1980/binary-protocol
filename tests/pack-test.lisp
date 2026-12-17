@@ -68,6 +68,40 @@
     (pack-into buf "<H" '(7) :start 2)
     (ok (octets= #(9 9 7 0 9 9) buf))))
 
+(defun ff-buffer (n)
+  (make-array n :element-type '(unsigned-byte 8) :initial-element 255))
+
+(deftest pack-into-zeroes-pad-bytes
+  ;; #7, Python: struct.pack_into("<xxH", b, 0, 1) -> 00000100
+  (ok (octets= #(0 0 1 0) (pack-into (ff-buffer 4) "<xxH" '(1)))))
+
+(deftest pack-into-writes-nothing-on-error
+  ;; #7: the caller's buffer is untouched when the values do not fit.
+  (dolist (case '(("<H" (1 2)) ("<HH" (1)) ("<HH" (1 70000)) ("<Hf" (1 1d300))))
+    (let ((buf (ff-buffer 8)))
+      (ok (signals (pack-into buf (first case) (second case)) 'binary-pack-error)
+          (first case))
+      (ok (octets= (ff-buffer 8) buf) (first case)))))
+
+(deftest pack-float-errors-are-pack-errors
+  ;; #7, Python: "float too large to pack with f format" /
+  ;; "required argument is not a float".
+  (ok (signals (pack "<f" 1d300) 'binary-pack-error))
+  (ok (signals (pack "<f" -1d300) 'binary-pack-error))
+  (ok (signals (pack "<d" (expt 10 400)) 'binary-pack-error))
+  (ok (signals (pack "<f" "x") 'binary-pack-error))
+  (ok (signals (pack "<d" :x) 'binary-pack-error)))
+
+(deftest hostile-counts-fail-fast
+  ;; Declared counts larger than the data fail before any allocation.
+  (let ((t0 (get-internal-real-time)))
+    (ok (signals (unpack "<1000000000s" (pack "<4s" "abcd")) 'binary-unpack-error))
+    (ok (signals (unpack "<1000000000I" (pack "<I" 1)) 'binary-unpack-error))
+    (ok (signals (pack-into (ff-buffer 8) "<1000000000x" '()) 'binary-pack-error))
+    (ok (signals (pack "<1000000000H" 1) 'binary-pack-error))
+    (ok (< (- (get-internal-real-time) t0) (* 2 internal-time-units-per-second))
+        "under two seconds")))
+
 (deftest unpack-from-offset
   (ok (equal '(7) (unpack-from "<H" #(9 9 7 0 9 9) :offset 2))))
 
