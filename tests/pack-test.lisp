@@ -51,8 +51,8 @@
         (snan (first (unpack "!d" #(127 240 0 0 0 0 0 1)))))
     (ok (and (typep inf 'double-float) (> inf most-positive-double-float)) "+infinity")
     (ok (and (typep -inf 'single-float) (< -inf most-negative-single-float)) "-infinity")
-    (ok (binary-protocol::%nan-p nan) "a quiet NaN")
-    (ok (binary-protocol::%nan-p snan) "a signalling NaN reads as a NaN too")))
+    (ok (float-features:float-nan-p nan) "a quiet NaN")
+    (ok (float-features:float-nan-p snan) "a signalling NaN reads as a NaN too")))
 
 (deftest ieee-specials-pack-as-in-python
   ;; struct.pack bytes for inf, -inf and nan.
@@ -62,6 +62,53 @@
     (ok (octets= #(255 128 0 0) (pack "!f" (- inf))) "-inf as a single")
     (ok (octets= #(127 248 0 0 0 0 0 0) (pack "!d" nan)) "NaN is written as Python's quiet NaN")
     (ok (octets= #(127 192 0 0) (pack "!f" nan)))))
+
+(defun hex-octets (hex)
+  (let ((out (make-array (floor (length hex) 2))))
+    (dotimes (i (length out) out)
+      (setf (aref out i) (parse-integer hex :start (* 2 i) :end (+ 2 (* 2 i)) :radix 16)))))
+
+;;; Python 3.13 struct.pack('>f' / '>d', value).hex() for each value.
+(defparameter *ieee-vectors*
+  `((">f" ,float-features:double-float-positive-infinity "7f800000")
+    (">d" ,float-features:double-float-positive-infinity "7ff0000000000000")
+    (">f" ,float-features:double-float-negative-infinity "ff800000")
+    (">d" ,float-features:double-float-negative-infinity "fff0000000000000")
+    (">f" -0d0 "80000000")
+    (">d" -0d0 "8000000000000000")
+    (">f" 0.1d0 "3dcccccd")
+    (">d" 0.1d0 "3fb999999999999a")
+    (">f" 3.4028234663852886d38 "7f7fffff")
+    (">f" 3.402823567797336d38 "7f7fffff")
+    (">f" 1.1754943508222875d-38 "00800000")
+    (">f" 1.1754942106924411d-38 "007fffff")
+    (">f" 1.401298464324817d-45 "00000001")
+    (">f" 1.0509738482436129d-45 "00000001")
+    (">f" 2.2250738585072014d-308 "00000000")
+    (">d" 1.7976931348623157d308 "7fefffffffffffff")
+    (">d" 2.2250738585072014d-308 "0010000000000000")
+    (">d" ,(expt 2 -1074) "0000000000000001")
+    (">d" ,(- (expt 2 -1022) (expt 2 -1074)) "000fffffffffffff")
+    (">d" ,(expt 2 1023) "7fe0000000000000")))
+
+(deftest ieee-pack-as-in-python
+  (loop for (fmt value hex) in *ieee-vectors*
+        do (ok (octets= (hex-octets hex) (pack fmt value))
+               (format nil "~A ~S packs as ~A" fmt value hex))))
+
+(deftest ieee-unpack-round-trips
+  ;; Every vector's bits read back and pack to the same bits: infinities,
+  ;; signed zero, max and min finite, denormals.
+  (loop for (fmt nil hex) in *ieee-vectors*
+        for octets = (hex-octets hex)
+        do (ok (octets= octets (pack fmt (first (unpack fmt octets))))
+               (format nil "~A ~A round-trips" fmt hex)))
+  (ok (= (expt 2 -149) (rational (first (unpack ">f" (hex-octets "00000001")))))
+      "smallest single denormal")
+  (ok (= (expt 2 -1074) (rational (first (unpack ">d" (hex-octets "0000000000000001")))))
+      "smallest double denormal")
+  (ok (= most-positive-single-float (first (unpack ">f" (hex-octets "7f7fffff")))))
+  (ok (= most-negative-double-float (first (unpack ">d" (hex-octets "ffefffffffffffff"))))))
 
 (deftest pack-into-offset
   (let ((buf (make-array 6 :element-type '(unsigned-byte 8) :initial-contents '(9 9 9 9 9 9))))
@@ -88,6 +135,9 @@
   ;; "required argument is not a float".
   (ok (signals (pack "<f" 1d300) 'binary-pack-error))
   (ok (signals (pack "<f" -1d300) 'binary-pack-error))
+  (ok (signals (pack "<f" (expt 10 39)) 'binary-pack-error))
+  (ok (signals (pack "<f" 3.4028235677973366d38) 'binary-pack-error)
+      "rounds past the largest single")
   (ok (signals (pack "<d" (expt 10 400)) 'binary-pack-error))
   (ok (signals (pack "<f" "x") 'binary-pack-error))
   (ok (signals (pack "<d" :x) 'binary-pack-error)))
