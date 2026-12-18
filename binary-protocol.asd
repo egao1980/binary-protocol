@@ -1,9 +1,9 @@
 (defsystem "binary-protocol"
-  :version "0.1.3"
+  :version "0.1.4"
   :description "Python-struct pack/unpack (stack-binary)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ()
+  :depends-on ((:version "float-features" "1.1.0.1"))
   :serial t
   :pathname "src"
   :components ((:file "package")
@@ -14,7 +14,7 @@
   :in-order-to ((test-op (test-op "binary-protocol/tests"))))
 
 (defsystem "binary-protocol/tests"
-  :depends-on ("binary-protocol" "rove")
+  :depends-on ("binary-protocol" "float-features" "rove")
   :pathname "tests"
   :serial t
   :components ((:file "package")
