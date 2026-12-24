@@ -14,7 +14,7 @@
   :in-order-to ((test-op (test-op "binary-protocol/tests"))))
 
 (defsystem "binary-protocol/tests"
-  :depends-on ("binary-protocol" "float-features" "rove")
+  :depends-on ("binary-protocol" "float-features" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
