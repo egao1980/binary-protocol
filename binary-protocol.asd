@@ -1,5 +1,5 @@
 (defsystem "binary-protocol"
-  :version "0.1.4"
+  :version "0.2.0"
   :description "Python-struct pack/unpack (stack-binary)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -10,7 +10,8 @@
                (:file "conditions")
                (:file "ieee")
                (:file "format")
-               (:file "pack"))
+               (:file "pack")
+               (:file "integers"))
   :in-order-to ((test-op (test-op "binary-protocol/tests"))))
 
 (defsystem "binary-protocol/tests"
@@ -19,7 +20,8 @@
   :serial t
   :components ((:file "package")
                (:file "format-test")
-               (:file "pack-test"))
+               (:file "pack-test")
+               (:file "integers-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))
