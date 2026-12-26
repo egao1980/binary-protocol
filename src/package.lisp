@@ -13,6 +13,11 @@
            #:pack
            #:unpack
            #:pack-into
-           #:unpack-from))
+           #:unpack-from
+
+           #:pack-integer
+           #:unpack-integer
+           #:encode-vlq
+           #:decode-vlq))
 
 (in-package #:binary-protocol)
