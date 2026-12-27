@@ -46,6 +46,24 @@ Python-compatible.
   short is a `binary-unpack-error` at `end`; one longer than `max-bytes` is one at `offset`. 4 is the
   limit of Standard MIDI Files; `nil` is no limit.
 
+## IEEE 754 bits
+
+For other wire formats (CBOR, Avro, ...): the same on SBCL, CCL and ABCL.
+
+```lisp
+(stack-binary:float-bits 1.5d0 16)                 ; value, size: 16, 32 or 64
+;; => 15872                                        ; #x3e00
+(stack-binary:bits-float #x3e00 16)
+;; => 1.5d0
+```
+
+- `bits-float` gives a double for 64 and 16 (as Python's `e`), a single for 32.
+- Every bit pattern comes back: infinities, `-0.0`, subnormals, NaN sign and payload. (`pack` writes any
+  NaN as the quiet NaN.)
+- `float-bits` rounds to nearest, ties to even. A finite value too large for the size is a
+  `floating-point-overflow`.
+- A NaN keeps the payload bits that fit when the size changes.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -1,5 +1,5 @@
 (defsystem "binary-protocol"
-  :version "0.2.0"
+  :version "0.3.0"
   :description "Python-struct pack/unpack (stack-binary)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -21,7 +21,8 @@
   :components ((:file "package")
                (:file "format-test")
                (:file "pack-test")
-               (:file "integers-test"))
+               (:file "integers-test")
+               (:file "ieee-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))
