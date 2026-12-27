@@ -18,6 +18,8 @@
            #:pack-integer
            #:unpack-integer
            #:encode-vlq
-           #:decode-vlq))
+           #:decode-vlq
+           #:float-bits
+           #:bits-float))
 
 (in-package #:binary-protocol)
